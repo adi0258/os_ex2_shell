@@ -10,12 +10,10 @@
 #define MAX_ARGS 200
 #define STR_SEP " \t\n"
 
-// Updated: Checks for multiple redirections
 int handle_redirection(char **args) {
     int i = 0;
     int in_count = 0, out_count = 0;
 
-    // First pass: Check for errors and counts
     int j = 0;
     while (args[j] != NULL) {
         if (args[j][0] == '{') in_count++;
@@ -28,7 +26,6 @@ int handle_redirection(char **args) {
         return -1;
     }
 
-    // Second pass: Apply redirections
     i = 0;
     while (args[i] != NULL) {
         if (args[i][0] == '{') {
@@ -44,7 +41,6 @@ int handle_redirection(char **args) {
         }
         else if (args[i][0] == '}') {
             char *filename = args[i] + 1;
-            // Create if not exists, overwrite if exists
             int fd = open(filename, O_WRONLY | O_CREAT | O_TRUNC, 0644);
             if (fd < 0) {
                 perror("open output failed");
@@ -100,7 +96,6 @@ int main() {
             break;
         }
 
-        // --- STEP 1: PARSING ---
         strcpy(temp_line, line);
         char *subcmds[3];
         int cmd_count = 0;
@@ -112,14 +107,11 @@ int main() {
 
         if (cmd_count == 0) continue;
 
-        // Prepare parsed arguments for all commands BEFORE forking
         char *cmd_args[3][MAX_ARGS];
         int error_found = 0;
 
         for (int i = 0; i < cmd_count; i++) {
             int arg_idx = 0;
-            // We need a fresh copy of the subcommand because strtok modifies it
-            // Note: subcmds[i] is already a pointer into temp_line, safe to tokenize further
             char *arg_token = strtok(subcmds[i], STR_SEP);
             while (arg_token != NULL && arg_idx < MAX_ARGS - 1) {
                 cmd_args[i][arg_idx++] = arg_token;
@@ -128,22 +120,19 @@ int main() {
             cmd_args[i][arg_idx] = NULL;
 
             if (cmd_args[i][0] == NULL) {
-                 error_found = 1; // Empty command
+                 error_found = 1;
                  break;
             }
 
-            //  Validate pipe logic BEFORE execution
             if (validate_pipe_redirections(cmd_args[i], i, cmd_count) < 0) {
                 error_found = 1;
                 break;
             }
         }
 
-        if (error_found) continue; // Skip the entire line if any error
+        if (error_found) continue;
 
-        // --- STEP 2: EXECUTION ---
         int pipe1[2], pipe2[2];
-        //  Check system call returns
         if (cmd_count > 1) {
             if (pipe(pipe1) < 0) { perror("pipe failed"); continue; }
         }
@@ -156,12 +145,10 @@ int main() {
             pids[i] = fork();
             if (pids[i] < 0) {
                 perror("fork failed");
-                // Cleanup pipes if fork fails is complex, but minimally required:
                 break;
             }
 
-            if (pids[i] == 0) { // Child
-                // --- PIPE SETUP ---
+            if (pids[i] == 0) {
                 if (cmd_count > 1) {
                     if (i == 0) {
                         dup2(pipe1[1], STDOUT_FILENO);
@@ -183,18 +170,16 @@ int main() {
                     }
                 }
 
-                // --- REDIRECTION & EXEC ---
                 if (handle_redirection(cmd_args[i]) < 0) {
                     exit(1);
                 }
 
                 execvp(cmd_args[i][0], cmd_args[i]);
-                perror("exec failed"); // [cite: 16]
+                perror("exec failed");
                 exit(1);
             }
         }
 
-        // Parent cleanup
         if (cmd_count > 1) { close(pipe1[0]); close(pipe1[1]); }
         if (cmd_count > 2) { close(pipe2[0]); close(pipe2[1]); }
 
