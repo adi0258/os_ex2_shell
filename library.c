@@ -43,8 +43,8 @@ int handle_redirection(char **args) {
             args[i] = NULL;
         }
         else if (args[i][0] == '}') {
-            char *filename = args[i] + 1; // [cite: 12]
-            // Create if not exists, overwrite if exists [cite: 15]
+            char *filename = args[i] + 1;
+            // Create if not exists, overwrite if exists
             int fd = open(filename, O_WRONLY | O_CREAT | O_TRUNC, 0644);
             if (fd < 0) {
                 perror("open output failed");
