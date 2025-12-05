@@ -175,7 +175,7 @@ int main() {
                 }
 
                 execvp(cmd_args[i][0], cmd_args[i]);
-                perror("exec failed");
+                perror("execvp");
                 exit(1);
             }
         }
